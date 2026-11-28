@@ -546,3 +546,19 @@ a {
 .r-junior-moder { color: #9ccc65; font-weight: 600; }
 .r-pr-manager { color: #ec407a; font-weight: 700; }
 .r-media-partner { color: #ab47bc; font-weight: 700; text-shadow: 0 0 8px rgba(171, 71, 188, 0.5); }
+/* Префиксы тем в стиле Black Russia */
+.topic-prefix { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 800; text-transform: uppercase; margin-right: 6px; letter-spacing: 0.4px; vertical-align: middle; }
+.pref-important { background: rgba(255, 23, 68, 0.2); border: 1px solid #ff1744; color: #ff5252; box-shadow: 0 0 8px rgba(255, 23, 68, 0.4); }
+.pref-info { background: rgba(0, 176, 255, 0.2); border: 1px solid #00b0ff; color: #40c4ff; box-shadow: 0 0 8px rgba(0, 176, 255, 0.35); }
+.pref-review { background: rgba(255, 145, 0, 0.2); border: 1px solid #ff9100; color: #ffab40; box-shadow: 0 0 8px rgba(255, 145, 0, 0.35); }
+.pref-approved { background: rgba(0, 230, 118, 0.2); border: 1px solid #00e676; color: #69f0ae; box-shadow: 0 0 8px rgba(0, 230, 118, 0.35); }
+.pref-rejected { background: rgba(213, 0, 0, 0.22); border: 1px solid #d50000; color: #ff8a80; }
+
+/* Статистика профиля в сообщениях (Постбит) и лайки */
+.post-stats { width: 100%; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-color); font-size: 11px; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px; }
+.post-stat-row { display: flex; justify-content: space-between; }
+.post-stat-row strong { color: #fff; }
+.like-btn { background: rgba(255, 0, 85, 0.12); border: 1px solid var(--border-color); color: var(--text-muted); padding: 4px 10px; border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer; margin-top: 12px; transition: 0.2s; }
+.like-btn:hover, .like-btn.liked { border-color: var(--neon-crimson); color: #fff; background: rgba(255, 0, 85, 0.25); box-shadow: 0 0 10px var(--neon-glow); }
+.clickable-user { cursor: pointer; transition: 0.2s; }
+.clickable-user:hover { text-decoration: underline; filter: brightness(1.2); }
