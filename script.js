@@ -37,7 +37,7 @@ const getUserRoles = u => {
 	const staff = active.filter(r => r.key !== 'player');
 	return staff.length ? staff : [ROLES.at(-1)];
 };
-const getUserRole = u => getUserRoles(u)[0];
+const getUserRole = u => getUserRoles(u).at(0);
 const renderRoleBadges = u => getUserRoles(u).map(r => `<div class="role-badge r-${r.key}">${r.label}</div>`).join('');
 
 const safeKey = s => s.toLowerCase().replace(/[.#$\[\]\/]/g, '_');
@@ -73,6 +73,7 @@ const canPunishUser = targetUser => {
 	const targetIdx = ROLES.findIndex(r => r.key === getUserRole(targetUser).key);
 	return myIdx === 0 || targetIdx > myIdx;
 };
+
 function parseBB(text) {
 	if (!text) return '';
 	let html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
