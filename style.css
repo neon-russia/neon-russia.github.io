@@ -562,3 +562,25 @@ a {
 .like-btn:hover, .like-btn.liked { border-color: var(--neon-crimson); color: #fff; background: rgba(255, 0, 85, 0.25); box-shadow: 0 0 10px var(--neon-glow); }
 .clickable-user { cursor: pointer; transition: 0.2s; }
 .clickable-user:hover { text-decoration: underline; filter: brightness(1.2); }
+/* Неоновые баннеры должностей (в стиле Black Russia) */
+.role-badge { position: relative; overflow: hidden; width: 100%; text-align: center; padding: 5px 8px; border-radius: 5px; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #fff !important; text-shadow: 0 1px 3px rgba(0,0,0,0.85) !important; box-shadow: 0 0 12px rgba(255,0,85,0.35); border: 1px solid rgba(255,255,255,0.25); }
+.role-badge::after { content: ''; position: absolute; top: 0; left: -100%; width: 60%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.32), transparent); transform: skewX(-25deg); animation: bannerShine 4s infinite; }
+@keyframes bannerShine { 0%, 60% { left: -100%; } 100% { left: 160%; } }
+
+.role-badge.r-founder { background: linear-gradient(90deg, #b0003a, #ff0055, #b0003a); border-color: #ff5c93; box-shadow: 0 0 15px rgba(255, 0, 85, 0.7); }
+.role-badge.r-co-founder { background: linear-gradient(90deg, #c2185b, #ff2a7a); border-color: #ff80ab; box-shadow: 0 0 13px rgba(255, 42, 122, 0.6); }
+.role-badge.r-project-team { background: linear-gradient(90deg, #7b1fa2, #d946ef); border-color: #ea80fc; box-shadow: 0 0 13px rgba(217, 70, 239, 0.55); }
+.role-badge.r-technical-specialist { background: linear-gradient(90deg, #00838f, #00e5ff); border-color: #84ffff; box-shadow: 0 0 13px rgba(0, 229, 255, 0.55); }
+.role-badge.r-head-admin { background: linear-gradient(90deg, #bf360c, #ff3d00); border-color: #ff9e80; box-shadow: 0 0 13px rgba(255, 61, 0, 0.55); }
+.role-badge.r-co-head-admin { background: linear-gradient(90deg, #e65100, #ff9100); border-color: #ffd180; box-shadow: 0 0 12px rgba(255, 145, 0, 0.5); }
+.role-badge.r-administrative-supervisor { background: linear-gradient(90deg, #00695c, #00e676); border-color: #b9f6ca; box-shadow: 0 0 12px rgba(0, 230, 118, 0.45); }
+.role-badge.r-gs-zgs { background: linear-gradient(90deg, #f57f17, #ffca28); border-color: #ffe57f; box-shadow: 0 0 11px rgba(255, 202, 40, 0.45); }
+.role-badge.r-senior-admin { background: linear-gradient(90deg, #d84315, #ff7043); border-color: #ffab91; }
+.role-badge.r-admin { background: linear-gradient(90deg, #1565c0, #42a5f5); border-color: #90caf9; box-shadow: 0 0 11px rgba(66, 165, 245, 0.45); }
+.role-badge.r-senior-moder { background: linear-gradient(90deg, #00838f, #26c6da); border-color: #80deea; }
+.role-badge.r-moder { background: linear-gradient(90deg, #2e7d32, #66bb6a); border-color: #a5d6a7; }
+.role-badge.r-junior-moder { background: linear-gradient(90deg, #558b2f, #9ccc65); border-color: #c5e1a5; }
+.role-badge.r-pr-manager { background: linear-gradient(90deg, #ad1457, #ec407a); border-color: #f48fb1; box-shadow: 0 0 11px rgba(236, 64, 122, 0.5); }
+.role-badge.r-media-partner { background: linear-gradient(90deg, #6a1b9a, #ab47bc); border-color: #ce93d8; box-shadow: 0 0 11px rgba(171, 71, 188, 0.5); }
+.role-badge.r-player { background: linear-gradient(90deg, #240e1a, #3d162a); border-color: #5c2240; color: var(--text-muted) !important; box-shadow: none; }
+.role-badge.r-player::after { display: none; }
