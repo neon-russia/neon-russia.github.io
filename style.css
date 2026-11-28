@@ -587,3 +587,6 @@ a {
 /* Роль: Создатель Форума */
 .r-forum-creator { color: #ffd700; font-weight: 800; text-shadow: 0 0 10px rgba(255, 215, 0, 0.75); }
 .role-badge.r-forum-creator { background: linear-gradient(90deg, #b8860b, #ff0055, #ffd700); border-color: #fff59d; box-shadow: 0 0 18px rgba(255, 215, 0, 0.75); }
+/* Роль: Создатель Проекта */
+.r-project-creator { color: #ff3d7f; font-weight: 800; text-shadow: 0 0 10px rgba(255, 61, 127, 0.8); }
+.role-badge.r-project-creator { background: linear-gradient(90deg, #ff0055, #ff8c00, #ff0055); border-color: #ffd180; box-shadow: 0 0 18px rgba(255, 61, 127, 0.8); }
