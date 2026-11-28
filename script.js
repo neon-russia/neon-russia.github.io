@@ -4,6 +4,7 @@ let db = { users: {}, nodes: {}, subtabs: {}, topics: {}, posts: {} };
 let pathStack = ['root'], activeTopicId = null, activeSubtabId = null, targetPid = null;
 
 const ROLES = [
+	{ key: 'forum-creator', label: 'Создатель Форума' },
 	{ key: 'founder', label: 'Основатель' }, { key: 'co-founder', label: 'Со-основатель' },
 	{ key: 'project-team', label: 'Команда проекта' }, { key: 'technical-specialist', label: 'Технический специалист' },
 	{ key: 'head-admin', label: 'Главный Администратор' }, { key: 'co-head-admin', label: 'Зам. Главного Администратора' },
