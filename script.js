@@ -7,12 +7,14 @@ const ROLES = [
 	{ key: 'forum-creator', label: 'Создатель Форума' },
 	{ key: 'project-creator', label: 'Создатель Проекта' },
 	{ key: 'founder', label: 'Основатель' }, { key: 'co-founder', label: 'Со-основатель' },
+	{ key: 'special-admin', label: 'Специальный Администатор' }, { key: 'co-special-admin', label: 'Зам. Специального Администратора' }
 	{ key: 'project-team', label: 'Команда проекта' }, { key: 'technical-specialist', label: 'Технический специалист' },
 	{ key: 'head-admin', label: 'Главный Администратор' }, { key: 'co-head-admin', label: 'Зам. Главного Администратора' },
 	{ key: 'administrative-supervisor', label: 'Куратор администрации' }, { key: 'gs-zgs', label: 'ГС/ЗГС' },
 	{ key: 'senior-admin', label: 'Старший администратор' }, { key: 'admin', label: 'Администратор' },
 	{ key: 'senior-moder', label: 'Старший модератор' }, { key: 'moder', label: 'Модератор' },
 	{ key: 'junior-moder', label: 'Младший модератор' }, { key: 'pr-manager', label: 'Пиар-менеджер' },
+	{ key: 'moscow', label: 'Сервер Moscow' }
 	{ key: 'media-partner', label: 'Медиа-партнер' }, { key: 'player', label: 'Игрок' }
 ];
 
