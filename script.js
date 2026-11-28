@@ -1,20 +1,21 @@
 const DB = 'https://neon-russia-default-rtdb.firebaseio.com/';
 let currentUser = JSON.parse(localStorage.getItem('neon_user')) || null;
-let db = { users: {}, nodes: {}, subtabs: {}, topics: {}, posts: {} };
+let db = { users: {}, nodes: {}, subtabs: {}, topics: {}, posts: {}, settings: {} };
 let pathStack = ['root'], activeTopicId = null, activeSubtabId = null, targetPid = null;
 
 const ROLES = [
 	{ key: 'forum-creator', label: 'Создатель Форума' },
 	{ key: 'project-creator', label: 'Создатель Проекта' },
 	{ key: 'founder', label: 'Основатель' }, { key: 'co-founder', label: 'Со-основатель' },
-	{ key: 'special-admin', label: 'Специальный Администатор' }, { key: 'co-special-admin', label: 'Зам. Специального Администратора' },
+	{ key: 'special-admin', label: 'Специальный Администратор' },
+	{ key: 'co-special-admin', label: 'Зам. Специального Администратора' },
 	{ key: 'project-team', label: 'Команда проекта' }, { key: 'technical-specialist', label: 'Технический специалист' },
 	{ key: 'head-admin', label: 'Главный Администратор' }, { key: 'co-head-admin', label: 'Зам. Главного Администратора' },
 	{ key: 'administrative-supervisor', label: 'Куратор администрации' }, { key: 'gs-zgs', label: 'ГС/ЗГС' },
 	{ key: 'senior-admin', label: 'Старший администратор' }, { key: 'admin', label: 'Администратор' },
+	{ key: 'moscow', label: 'Сервер Moscow' },
 	{ key: 'senior-moder', label: 'Старший модератор' }, { key: 'moder', label: 'Модератор' },
 	{ key: 'junior-moder', label: 'Младший модератор' }, { key: 'pr-manager', label: 'Пиар-менеджер' },
-	{ key: 'moscow', label: 'Сервер Moscow' },
 	{ key: 'media-partner', label: 'Медиа-партнер' }, { key: 'player', label: 'Игрок' }
 ];
 
@@ -52,6 +53,13 @@ const isAdminOrAbove = () => {
 	return myIdx !== -1 && myIdx <= adminIdx;
 };
 
+const isTechOrAbove = () => {
+	if (!currentUser) return false;
+	const myIdx = ROLES.findIndex(r => r.key === getUserRole(currentUser).key);
+	const techIdx = ROLES.findIndex(r => r.key === 'technical-specialist');
+	return myIdx !== -1 && myIdx <= techIdx;
+};
+
 const isProjectTeamOrAbove = () => {
 	if (!currentUser) return false;
 	const myIdx = ROLES.findIndex(r => r.key === getUserRole(currentUser).key);
@@ -59,6 +67,12 @@ const isProjectTeamOrAbove = () => {
 	return myIdx !== -1 && myIdx < gaIdx;
 };
 
+const canPunishUser = targetUser => {
+	if (!isTechOrAbove() || !targetUser || safeKey(targetUser.username) === safeKey(currentUser.username)) return false;
+	const myIdx = ROLES.findIndex(r => r.key === getUserRole(currentUser).key);
+	const targetIdx = ROLES.findIndex(r => r.key === getUserRole(targetUser).key);
+	return myIdx === 0 || targetIdx > myIdx;
+};
 function parseBB(text) {
 	if (!text) return '';
 	let html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -122,8 +136,110 @@ function openProfile(username) {
 			<div class="stat-row"><span>Регистрация:</span><strong>${st.regDate}</strong></div>
 			<div class="stat-row"><span>Сообщений:</span><strong>${st.msgs}</strong></div>
 			<div class="stat-row"><span>Реакций (лайков):</span><strong style="color:var(--neon-pink);">❤️ ${st.likes}</strong></div>
+			<div class="stat-row"><span>Предупреждения:</span><strong style="color:#ffab40;">⚠️ ${u.warns || 0}/3</strong></div>
+			${u.banned ? `<div style="color:#ff5252;text-align:center;font-weight:700;">🚫 ЗАБАНЕН: ${u.banReason || ''}</div>` : ''}
 		</div>`;
 	openModal('profile-modal');
+}
+function openAdminPanel(searchQuery = '') {
+	if (!isTechOrAbove()) return showToast('Доступ только от Тех. специалиста!');
+	const q = searchQuery.toLowerCase().trim();
+	const usersList = Object.values(db.users).filter(u => !q || u.username.toLowerCase().includes(q));
+	const violators = Object.values(db.users).filter(u => u.banned || u.muted || (u.warns || 0) > 0);
+	const curNotice = db.settings?.announcement || '';
+
+	document.getElementById('admin-panel-body').innerHTML = `
+		<div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-color);">
+			<label class="input-label" style="margin-top:0;">📢 Глобальное объявление на весь форум</label>
+			<div style="display:flex;gap:6px;">
+				<input type="text" id="adm-notice-input" class="neon-input" value="${curNotice}" placeholder="Например: Открыты заявки на Лидера ФСБ!">
+				<button class="btn btn-register" onclick="saveGlobalNotice()">Сохранить</button>
+			</div>
+		</div>
+		<label class="input-label" style="margin-top:0;">🔍 Управление аккаунтами (Бан / Варн / Мут / Удаление)</label>
+		<input type="text" class="neon-input" value="${searchQuery}" placeholder="Введите ник игрока..." oninput="openAdminPanel(this.value)" style="margin-bottom:10px;">
+		<div style="max-height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px;">
+			${usersList.map(u => {
+				const k = safeKey(u.username), r = getUserRole(u), ok = canPunishUser(u);
+				const status = u.banned ? '🚫 Бан' : (u.muted ? '🔇 Мут' : `⚠️ ${u.warns || 0}/3`);
+				return `<div style="background:#0d0509;border:1px solid var(--border-color);padding:8px 10px;border-radius:6px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;">
+					<div><strong class="r-${r.key}">${u.username}</strong> <span style="font-size:11px;color:var(--text-muted);">(${status})</span></div>
+					${ok ? `<div style="display:flex;gap:4px;flex-wrap:wrap;">
+						<button class="btn btn-login" style="padding:2px 6px;font-size:11px;" onclick="adminWarnUser('${k}',1)">+Варн</button>
+						${(u.warns || 0) > 0 ? `<button class="btn btn-login" style="padding:2px 6px;font-size:11px;" onclick="adminWarnUser('${k}',-1)">-Варн</button>` : ''}
+						<button class="btn btn-login" style="padding:2px 6px;font-size:11px;border-color:#ff9100;color:#ffab40;" onclick="adminToggleMute('${k}')">${u.muted ? 'Размут' : 'Мут'}</button>
+						<button class="btn btn-login" style="padding:2px 6px;font-size:11px;border-color:#ff1744;color:#ff5252;" onclick="adminToggleBan('${k}')">${u.banned ? 'Разбан' : 'Бан'}</button>
+						<button class="btn btn-login" style="padding:2px 6px;font-size:11px;border-color:#00b0ff;color:#40c4ff;" onclick="adminResetPass('${k}')">🔑</button>
+						<button class="btn btn-register" style="padding:2px 7px;font-size:11px;background:#b0003a;" onclick="adminDeleteUser('${k}')">🗑️</button>
+					</div>` : `<span style="font-size:11px;color:var(--text-muted);">Недоступно</span>`}
+				</div>`;
+			}).join('')}
+		</div>
+		<div style="margin-top:12px;font-size:12px;color:var(--text-muted);">Активных нарушителей в базе: <strong style="color:#fff;">${violators.length}</strong></div>`;
+	openModal('admin-panel-modal');
+}
+
+async function saveGlobalNotice() {
+	if (!isTechOrAbove()) return;
+	const text = document.getElementById('adm-notice-input').value.trim();
+	if (!db.settings) db.settings = {};
+	db.settings.announcement = text;
+	renderGlobalNotice();
+	await api('settings/announcement', 'PUT', text);
+	showToast(text ? '📢 Объявление опубликовано!' : 'Объявление убрано!');
+}
+
+function renderGlobalNotice() {
+	let bar = document.getElementById('global-notice-bar');
+	const text = db.settings?.announcement;
+	if (!text) { if (bar) bar.remove(); return; }
+	if (!bar) {
+		bar = document.createElement('div');
+		bar.id = 'global-notice-bar';
+		bar.style.cssText = 'background:linear-gradient(90deg,#b0003a,#ff0055,#b0003a);color:#fff;text-align:center;padding:8px 15px;font-size:13px;font-weight:700;border-bottom:1px solid #ff80ab;box-shadow:0 0 15px rgba(255,0,85,0.5);';
+		document.querySelector('.header')?.insertAdjacentElement('afterend', bar);
+	}
+	bar.innerText = '📢 ' + text;
+}
+
+async function adminWarnUser(k, delta) {
+	const u = db.users[k]; if (!canPunishUser(u)) return;
+	const reason = delta > 0 ? (prompt('Причина варна:', 'Нарушение правил форума') || 'Нарушение правил') : '';
+	u.warns = Math.max(0, Math.min(3, (u.warns || 0) + delta));
+	if (u.warns >= 3) { u.banned = true; u.banReason = '3/3 предупреждений (' + reason + ')'; }
+	await api(`users/${k}`, 'PUT', u); openAdminPanel(); refreshUI();
+	showToast(u.warns >= 3 ? '🚫 3/3 варна — автобан!' : 'Варны обновлены!');
+}
+
+async function adminToggleMute(k) {
+	const u = db.users[k]; if (!canPunishUser(u)) return;
+	u.muted = !u.muted;
+	await api(`users/${k}`, 'PUT', u); openAdminPanel(); refreshUI();
+	showToast(u.muted ? '🔇 Выдан мут!' : '🔊 Мут снят!');
+}
+
+async function adminToggleBan(k) {
+	const u = db.users[k]; if (!canPunishUser(u)) return;
+	if (!u.banned) {
+		const reason = prompt('Причина бана:', 'Нарушение правил проекта');
+		if (reason === null) return;
+		u.banned = true; u.banReason = reason || 'Нарушение правил';
+	} else { u.banned = false; u.banReason = ''; u.warns = 0; }
+	await api(`users/${k}`, 'PUT', u); openAdminPanel(); refreshUI();
+	showToast(u.banned ? '🚫 Аккаунт забанен!' : '🔓 Аккаунт разбанен!');
+}
+
+async function adminResetPass(k) {
+	const u = db.users[k]; if (!canPunishUser(u)) return;
+	const p = prompt(`Новый пароль для ${u.username}:`);
+	if (!p || !p.trim()) return;
+	u.pass = p.trim(); await api(`users/${k}`, 'PUT', u); showToast('🔑 Пароль изменён!');
+}
+
+async function adminDeleteUser(k) {
+	const u = db.users[k]; if (!canPunishUser(u) || !confirm(`Удалить аккаунт ${u.username} навсегда?`)) return;
+	delete db.users[k]; openAdminPanel(); refreshUI();
+	await api(`users/${k}`, 'DELETE'); showToast('🗑️ Аккаунт удалён!');
 }
 const seedNodes = {
 	cat_main: { id: 'cat_main', parentId: 'root', title: '⚡ Основной раздел', order: 1 },
@@ -149,6 +265,7 @@ async function syncCloud() {
 		if (!data || !data.nodes) { await api('nodes', 'PUT', seedNodes); db.nodes = seedNodes; }
 		else db.nodes = data.nodes || {};
 		db.users = data?.users || {}; db.subtabs = data?.subtabs || {}; db.topics = data?.topics || {}; db.posts = data?.posts || {};
+		db.settings = data?.settings || {}; renderGlobalNotice();
 		for (let k in db.users) {
 			if (typeof db.users[k].founder === 'undefined') {
 				db.users[k] = { username: db.users[k].username || k, pass: db.users[k].pass || '1234', ...makeRoleFlags() };
@@ -288,6 +405,7 @@ function renderPostHtml(p) {
 				<div class="post-stat-row"><span>Сообщений:</span><strong>${st.msgs}</strong></div>
 				<div class="post-stat-row"><span>Реакций:</span><strong>❤️ ${st.likes}</strong></div>
 				<div class="post-stat-row"><span>Рег:</span><strong>${st.regDate}</strong></div>
+				<div class="post-stat-row"><span>Преды:</span><strong style="color:#ffab40;">${u?.warns || 0}/3</strong></div>
 			</div>
 		</div>
 		<div class="post-content">
@@ -322,7 +440,6 @@ async function deleteSubtab(stid) {
 	const subPosts = getPosts(stid); delete db.subtabs[stid]; subPosts.forEach(p => delete db.posts[p.id]); closeSubtab();
 	await Promise.all([api(`subtabs/${stid}`, 'DELETE'), ...subPosts.map(p => api(`posts/${p.id}`, 'DELETE'))]); showToast('Подвкладка удалена!');
 }
-
 async function toggleSubtabLock() {
 	const st = db.subtabs[activeSubtabId]; if (!st || !isAdminOrAbove()) return;
 	st.closed = !st.closed; updateSubtabLockUI();
@@ -337,6 +454,8 @@ function renderSubtabPosts() {
 
 async function submitSubtabReply() {
 	if (!currentUser) { openModal('login-modal'); return showToast('Войдите в аккаунт'); }
+	if (currentUser.banned) return showToast('🚫 Ваш аккаунт заблокирован!');
+	if (currentUser.muted) return showToast('🔇 У вас мут на форуме!');
 	const st = db.subtabs[activeSubtabId];
 	if (st?.closed || db.nodes[st?.nodeId]?.closed) return showToast('Закрыто для ответов!');
 	const inp = document.getElementById('subtab-reply-text'); if (!inp.value.trim()) return;
@@ -346,6 +465,7 @@ async function submitSubtabReply() {
 }
 
 const closeSubtab = () => { activeSubtabId = null; showTab('forums'); renderExplorer(); };
+
 function openTopic(tid) {
 	activeTopicId = tid; const top = db.topics[tid]; if (!top) return closeTopic();
 	document.getElementById('topic-breadcrumb').innerText = pathStack.map(id => id === 'root' ? 'Главная' : db.nodes[id]?.title).join(' / ') + ' / ' + top.title;
@@ -405,6 +525,8 @@ async function deletePost(pid) {
 
 async function submitReply() {
 	if (!currentUser) { openModal('login-modal'); return showToast('Войдите в аккаунт'); }
+	if (currentUser.banned) return showToast('🚫 Ваш аккаунт заблокирован!');
+	if (currentUser.muted) return showToast('🔇 У вас мут на форуме!');
 	const top = db.topics[activeTopicId];
 	if (top?.closed || db.nodes[top?.nodeId]?.closed) return showToast('Закрыто для ответов!');
 	const inp = document.getElementById('reply-text'); if (!inp.value.trim()) return;
@@ -414,7 +536,6 @@ async function submitReply() {
 }
 
 const closeTopic = () => { activeTopicId = null; showTab('forums'); renderExplorer(); };
-
 function showTab(t) {
 	['forums', 'subtab', 'new', 'users', 'topic'].forEach(id => document.getElementById('tab-' + id).style.display = (id === t) ? 'block' : 'none');
 	document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
@@ -429,7 +550,7 @@ function renderUsers() {
 	const canManage = isProjectTeamOrAbove();
 
 	dir.innerHTML = l.length ? l.map(u => {
-		const roles = getUserRoles(u), topRole = roles, targetIdx = ROLES.findIndex(role => role.key === topRole.key);
+		const roles = getUserRoles(u), topRole = roles[0], targetIdx = ROLES.findIndex(role => role.key === topRole.key);
 		const canEdit = canManage && (myIdx === 0 || targetIdx >= myIdx);
 		const labelsHtml = roles.map(r => `<span class="r-${r.key}">${r.label}</span>`).join(' <span style="color:var(--text-muted);">•</span> ');
 		const manageHtml = canEdit ? `<details style="margin-left:auto;text-align:right;"><summary class="btn btn-login" style="padding:4px 10px;font-size:11px;list-style:none;">⚙️ Роли</summary><div style="display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;margin-top:8px;max-width:340px;">${ROLES.filter((role, idx) => role.key !== 'player' && (myIdx === 0 || idx >= myIdx)).map(role => {
@@ -460,7 +581,7 @@ function renderStaff() {
 		.filter(u => { const idx = ROLES.findIndex(r => r.key === getUserRole(u).key); return idx !== -1 && idx < gaIndex; })
 		.sort((a, b) => ROLES.findIndex(r => r.key === getUserRole(a).key) - ROLES.findIndex(r => r.key === getUserRole(b).key));
 	b.innerHTML = s.length ? s.map(u => {
-		const roles = getUserRoles(u), topRole = roles;
+		const roles = getUserRoles(u), topRole = roles[0];
 		const labelsHtml = roles.map(r => `<span class="r-${r.key}">${r.label}</span>`).join(' • ');
 		return `<div class="staff-item"><div class="avatar neon-pink clickable-user" onclick="openProfile('${u.username}')">${u.username.charAt(0).toUpperCase()}</div><div><div class="staff-name r-${topRole.key} clickable-user" onclick="openProfile('${u.username}')">${u.username}</div><div class="staff-role">${labelsHtml}</div></div></div>`;
 	}).join('') : `<div style="color:var(--muted);font-size:13px;">Список команды пуст</div>`;
@@ -472,8 +593,9 @@ function renderNew() {
 }
 
 const updateAuthUI = () => {
+	const admBtn = isTechOrAbove() ? `<button class="btn btn-register" style="background:linear-gradient(90deg,#00838f,#00e5ff);border-color:#84ffff;color:#0d0509;font-weight:800;" onclick="openAdminPanel()">🛡️ Админ панель</button>` : '';
 	document.getElementById('auth-area').innerHTML = currentUser
-		? `<div class="user-badge clickable-user" onclick="openProfile('${currentUser.username}')"><span class="user-dot"></span><span>${currentUser.username}</span></div><button class="btn btn-login" onclick="logout()">Выйти</button>`
+		? `${admBtn}<div class="user-badge clickable-user" onclick="openProfile('${currentUser.username}')"><span class="user-dot"></span><span>${currentUser.username}</span></div><button class="btn btn-login" onclick="logout()">Выйти</button>`
 		: `<button class="btn btn-login" onclick="openModal('login-modal')">Вход</button><button class="btn btn-register" onclick="openModal('register-modal')">Регистрация</button>`;
 };
 
@@ -492,11 +614,11 @@ async function handleLogin(e) {
 	const u = document.getElementById('login-username').value.trim(), pass = document.getElementById('login-pass').value, found = db.users[safeKey(u)];
 	if (!found) return showToast('Аккаунт не найден!');
 	if (found.pass && found.pass !== pass) return showToast('Неверный пароль!');
+	if (found.banned) return showToast('🚫 Аккаунт заблокирован: ' + (found.banReason || 'Нарушение правил'));
 	currentUser = found; localStorage.setItem('neon_user', JSON.stringify(found));
 	closeModal('login-modal'); updateAuthUI(); refreshUI(); showToast('Добро пожаловать, ' + found.username + '!');
 }
-
-const logout = () => { localStorage.removeItem('neon_user'); currentUser = null; updateAuthUI(); refreshUI(); };
+ const logout = () => { localStorage.removeItem('neon_user'); currentUser = null; updateAuthUI(); refreshUI(); };
 
 document.getElementById('modals-container').innerHTML = `
 	<div class="modal-overlay" id="register-modal"><div class="modal-box"><div class="modal-header"><h3>Регистрация</h3><button class="modal-close" onclick="closeModal('register-modal')">×</button></div><form onsubmit="handleRegister(event)"><label class="input-label">Никнейм</label><input type="text" id="reg-username" class="neon-input" required><label class="input-label">Пароль</label><input type="password" id="reg-pass" class="neon-input" required><button type="submit" class="btn btn-register full-width">Создать аккаунт</button></form></div></div>
@@ -505,6 +627,7 @@ document.getElementById('modals-container').innerHTML = `
 	<div class="modal-overlay" id="subtab-modal"><div class="modal-box"><div class="modal-header"><h3>Новая подвкладка</h3><button class="modal-close" onclick="closeModal('subtab-modal')">×</button></div><form onsubmit="handleCreateSubtab(event)"><label class="input-label">Название</label><input type="text" id="st-title" class="neon-input" required><label class="input-label">Текст</label>${bbToolbarHtml('st-body')}<textarea id="st-body" class="neon-input" rows="5" required></textarea><button type="submit" class="btn btn-register full-width">Сохранить</button></form></div></div>
 	<div class="modal-overlay" id="topic-modal"><div class="modal-box"><div class="modal-header"><h3>Новая тема</h3><button class="modal-close" onclick="closeModal('topic-modal')">×</button></div><form onsubmit="handleCreateTopic(event)"><label class="input-label">Префикс темы</label><select id="top-prefix" class="neon-input">${PREFIXES.map(p => `<option value="${p.key}">${p.label}</option>`).join('')}</select><label class="input-label">Заголовок</label><input type="text" id="top-title" class="neon-input" required><label class="input-label">Сообщение</label>${bbToolbarHtml('top-body')}<textarea id="top-body" class="neon-input" rows="4" required></textarea><button type="submit" class="btn btn-register full-width">Опубликовать</button></form></div></div>
 	<div class="modal-overlay" id="profile-modal"><div class="modal-box"><div class="modal-header"><h3>Профиль игрока</h3><button class="modal-close" onclick="closeModal('profile-modal')">×</button></div><div id="profile-modal-body"></div></div></div>
+	<div class="modal-overlay" id="admin-panel-modal"><div class="modal-box" style="max-width:560px;"><div class="modal-header"><h3>🛡️ Админ-панель проекта</h3><button class="modal-close" onclick="closeModal('admin-panel-modal')">×</button></div><div id="admin-panel-body"></div></div></div>
 `;
 
 const openModal = id => document.getElementById(id).style.display = 'flex';
