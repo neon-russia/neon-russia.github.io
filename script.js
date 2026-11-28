@@ -1,4 +1,5 @@
 const DB = 'https://neon-russia-default-rtdb.firebaseio.com/';
+const DB = 'https://firebaseio.com';
 let currentUser = JSON.parse(localStorage.getItem('neon_user')) || null;
 let db = { users: {}, nodes: {}, subtabs: {}, topics: {}, posts: {} };
 let pathStack = ['root'], activeTopicId = null, activeSubtabId = null, targetPid = null;
@@ -28,7 +29,15 @@ const makeRoleFlags = () => {
 	return flags;
 };
 
-const getUserRole = u => (!u ? ROLES.at(-1) : (ROLES.find(r => u[r.key] === true) || ROLES.at(-1)));
+const getUserRoles = u => {
+	if (!u) return [ROLES.at(-1)];
+	const active = ROLES.filter(r => u[r.key] === true);
+	const staff = active.filter(r => r.key !== 'player');
+	return staff.length ? staff : [ROLES.at(-1)];
+};
+const getUserRole = u => getUserRoles(u)[0];
+const renderRoleBadges = u => getUserRoles(u).map(r => `<div class="role-badge r-${r.key}">${r.label}</div>`).join('');
+
 const safeKey = s => s.toLowerCase().replace(/[.#$\[\]\/]/g, '_');
 const getPrefixHtml = key => {
 	const p = PREFIXES.find(x => x.key === key);
@@ -48,6 +57,7 @@ const isProjectTeamOrAbove = () => {
 	const gaIdx = ROLES.findIndex(r => r.key === 'head-admin');
 	return myIdx !== -1 && myIdx < gaIdx;
 };
+
 function parseBB(text) {
 	if (!text) return '';
 	let html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -75,13 +85,15 @@ function insertBB(targetId, openTag, closeTag) {
 }
 
 const bbToolbarHtml = targetId => `
-	<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px;">
+	<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px;align-items:center;">
 		<button type="button" class="btn btn-login" style="padding:3px 8px;font-size:11px;" onclick="insertBB('${targetId}','[b]','[/b]')"><b>B</b></button>
 		<button type="button" class="btn btn-login" style="padding:3px 8px;font-size:11px;" onclick="insertBB('${targetId}','[i]','[/i]')"><i>I</i></button>
 		<button type="button" class="btn btn-login" style="padding:3px 8px;font-size:11px;" onclick="insertBB('${targetId}','[u]','[/u]')"><u>U</u></button>
 		<button type="button" class="btn btn-login" style="padding:3px 8px;font-size:11px;" onclick="insertBB('${targetId}','[center]','[/center]')">По центру</button>
-		<button type="button" class="btn btn-login" style="padding:3px 8px;font-size:11px;color:#ff2a7a;" onclick="insertBB('${targetId}','[color=#ff2a7a]','[/color]')">Малиновый</button>
-		<button type="button" class="btn btn-login" style="padding:3px 8px;font-size:11px;color:#00e676;" onclick="insertBB('${targetId}','[color=#00e676]','[/color]')">Зелёный</button>
+		<label class="btn btn-login" style="padding:3px 8px;font-size:11px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0;" title="Выбрать любой цвет">
+			🎨 Цвет
+			<input type="color" value="#ff2a7a" style="width:16px;height:16px;border:none;background:none;padding:0;cursor:pointer;" onchange="insertBB('${targetId}','[color='+this.value+']','[/color]')">
+		</label>
 		<button type="button" class="btn btn-login" style="padding:3px 8px;font-size:11px;" onclick="insertBB('${targetId}','[img]','[/img]')">🖼️ Фото</button>
 		<button type="button" class="btn btn-login" style="padding:3px 8px;font-size:11px;" onclick="insertBB('${targetId}','[spoiler=Спойлер]','[/spoiler]')">Спойлер</button>
 	</div>`;
@@ -103,7 +115,7 @@ function openProfile(username) {
 		<div style="text-align:center;padding-bottom:15px;border-bottom:1px solid var(--border-color);">
 			<div class="avatar neon-pink" style="width:64px;height:64px;font-size:26px;margin:0 auto 10px;">${u.username.charAt(0).toUpperCase()}</div>
 			<div class="staff-name r-${r.key}" style="font-size:18px;">${u.username}</div>
-			<div class="role-badge r-${r.key}" style="display:inline-block;margin-top:6px;">${r.label}</div>
+			<div style="display:flex;flex-direction:column;gap:5px;max-width:220px;margin:8px auto 0;">${renderRoleBadges(u)}</div>
 		</div>
 		<div style="margin-top:15px;display:flex;flex-direction:column;gap:10px;font-size:13px;">
 			<div class="stat-row"><span>Регистрация:</span><strong>${st.regDate}</strong></div>
@@ -112,7 +124,6 @@ function openProfile(username) {
 		</div>`;
 	openModal('profile-modal');
 }
-
 const seedNodes = {
 	cat_main: { id: 'cat_main', parentId: 'root', title: '⚡ Основной раздел', order: 1 },
 	news: { id: 'news', parentId: 'cat_main', title: 'Новости и обновления проекта', desc: 'Актуальная информация и патчи.', icon: '📢', order: 1 },
@@ -130,6 +141,7 @@ async function api(path, method = 'GET', body = null) {
 	const opts = body !== null ? { method, body: JSON.stringify(body) } : { method };
 	return (await fetch(`${DB}/${path}.json`, opts)).json();
 }
+
 async function syncCloud() {
 	try {
 		const data = await api('');
@@ -191,7 +203,7 @@ function renderExplorer() {
 	if (subtabs.length) html += `<section class="category-block"><div class="category-header"><h2>📄 Подвкладки (информация)</h2></div><div class="forum-list">${subtabs.map(st => `<div class="forum-item" onclick="openSubtab('${st.id}')"><div class="forum-icon ${st.closed ? '' : 'unread'}">${st.closed ? '🔒' : '📄'}</div><div class="forum-info"><span class="forum-title">${st.title}</span><p class="forum-desc">${st.closed ? 'Закрыто для ответов' : 'Нажмите, чтобы открыть'}</p></div><div class="forum-stats"><div><span>${st.closed ? 'Закрыто' : 'Открыто'}</span></div></div><div class="forum-last-post"><span class="last-post-title">Открыть →</span><div class="last-post-meta">${st.author || ''}</div></div></div>`).join('')}</div></section>`;
 
 	html += `<section class="category-block"><div class="category-header"><h2>📁 Темы раздела: ${curTitle}</h2></div><div class="forum-list">${tops.length ? tops.map(t => {
-		const ps = getPosts(t.id), firstPost = ps[0] || {}, last = ps[ps.length - 1] || {};
+		const ps = getPosts(t.id), firstPost = ps || {}, last = ps[ps.length - 1] || {};
 		const authorRole = getUserRole(db.users[safeKey(t.author)]);
 		const rawText = (firstPost.text || '').replace(/\[.*?\]/g, '');
 		const preview = rawText ? rawText.slice(0, 75) + (rawText.length > 75 ? '...' : '') : 'Нажмите, чтобы открыть тему.';
@@ -209,7 +221,6 @@ function renderExplorer() {
 
 	document.getElementById('explorer-content').innerHTML = html;
 }
-
 function renderNodes(list) {
 	if (!list.length) return `<div class="widget-body" style="color:var(--muted);font-size:13px;">Пусто.</div>`;
 	return list.map(n => {
@@ -218,6 +229,7 @@ function renderNodes(list) {
 		return `<div class="forum-item" onclick="openNode('${n.id}')"><div class="forum-icon ${c ? '' : (subs.length ? 'unread' : '')}">${c ? '🔒' : (n.icon || '📁')}</div><div class="forum-info"><span class="forum-title">${c ? '🔒 ' : ''}${n.title}</span><p class="forum-desc">${n.desc || 'Вкладка'}</p>${tags}</div><div class="forum-stats"><div><span>${st.t}</span> тем</div><div><span>${st.p}</span> сообщ.</div></div><div class="forum-last-post"><div class="last-post-meta">${c ? 'Закрыто' : (subs.length ? 'Вкладок: ' + subs.length : 'Открыть →')}</div></div></div>`;
 	}).join('');
 }
+
 const openNode = id => { pathStack.push(id); showTab('forums'); renderExplorer(); };
 const jumpTo = i => { pathStack = pathStack.slice(0, i + 1); showTab('forums'); renderExplorer(); };
 const goBack = () => { if (pathStack.length > 1) { pathStack.pop(); renderExplorer(); } };
@@ -261,7 +273,7 @@ async function handleCreateTopic(e) {
 }
 
 function renderPostHtml(p) {
-	const r = getUserRole(db.users[safeKey(p.author)]), st = getUserStats(p.author);
+	const u = db.users[safeKey(p.author)], r = getUserRole(u), st = getUserStats(p.author);
 	const likesObj = p.likes || {}, likeCount = Object.keys(likesObj).length;
 	const isLiked = currentUser && likesObj[safeKey(currentUser.username)];
 	const delBtn = isAdminOrAbove() ? `<button class="btn btn-login" style="padding:2px 8px;font-size:11px;float:right;border-color:#ff1e6e;color:#ff1e6e;" onclick="deletePost('${p.id}')">🗑️ Удалить</button>` : '';
@@ -270,7 +282,7 @@ function renderPostHtml(p) {
 		<div class="post-author">
 			<div class="avatar neon-pink clickable-user" onclick="openProfile('${p.author}')">${p.author.charAt(0).toUpperCase()}</div>
 			<div class="staff-name r-${r.key} clickable-user" onclick="openProfile('${p.author}')">${p.author}</div>
-			<div class="role-badge r-${r.key}">${r.label}</div>
+			${renderRoleBadges(u)}
 			<div class="post-stats">
 				<div class="post-stat-row"><span>Сообщений:</span><strong>${st.msgs}</strong></div>
 				<div class="post-stat-row"><span>Реакций:</span><strong>❤️ ${st.likes}</strong></div>
@@ -309,6 +321,7 @@ async function deleteSubtab(stid) {
 	const subPosts = getPosts(stid); delete db.subtabs[stid]; subPosts.forEach(p => delete db.posts[p.id]); closeSubtab();
 	await Promise.all([api(`subtabs/${stid}`, 'DELETE'), ...subPosts.map(p => api(`posts/${p.id}`, 'DELETE'))]); showToast('Подвкладка удалена!');
 }
+
 async function toggleSubtabLock() {
 	const st = db.subtabs[activeSubtabId]; if (!st || !isAdminOrAbove()) return;
 	st.closed = !st.closed; updateSubtabLockUI();
@@ -332,7 +345,6 @@ async function submitSubtabReply() {
 }
 
 const closeSubtab = () => { activeSubtabId = null; showTab('forums'); renderExplorer(); };
-
 function openTopic(tid) {
 	activeTopicId = tid; const top = db.topics[tid]; if (!top) return closeTopic();
 	document.getElementById('topic-breadcrumb').innerText = pathStack.map(id => id === 'root' ? 'Главная' : db.nodes[id]?.title).join(' / ') + ' / ' + top.title;
@@ -408,6 +420,7 @@ function showTab(t) {
 	if (document.getElementById('nav-' + t)) document.getElementById('nav-' + t).classList.add('active');
 	refreshUI();
 }
+
 function renderUsers() {
 	const dir = document.getElementById('users-directory'); if (!dir) return;
 	const l = Object.values(db.users);
@@ -415,17 +428,28 @@ function renderUsers() {
 	const canManage = isProjectTeamOrAbove();
 
 	dir.innerHTML = l.length ? l.map(u => {
-		const r = getUserRole(u), targetIdx = ROLES.findIndex(role => role.key === r.key);
-		const canEditThisUser = canManage && (myIdx === 0 || targetIdx >= myIdx);
-		const selectHtml = canEditThisUser ? `<select class="neon-input" style="width:auto; padding:5px 10px; margin-left:auto;" onchange="setUserRole('${safeKey(u.username)}', this.value)">${ROLES.filter((_, idx) => myIdx === 0 || idx >= myIdx).map(role => `<option value="${role.key}" ${role.key === r.key ? 'selected' : ''}>${role.label}</option>`).join('')}</select>` : '';
-		return `<div class="user-card-row"><div class="avatar neon-pink clickable-user" onclick="openProfile('${u.username}')">${u.username.charAt(0).toUpperCase()}</div><div><div class="staff-name r-${r.key} clickable-user" onclick="openProfile('${u.username}')">${u.username}</div><div class="staff-role r-${r.key}">${r.label}</div></div>${selectHtml}</div>`;
+		const roles = getUserRoles(u), topRole = roles, targetIdx = ROLES.findIndex(role => role.key === topRole.key);
+		const canEdit = canManage && (myIdx === 0 || targetIdx >= myIdx);
+		const labelsHtml = roles.map(r => `<span class="r-${r.key}">${r.label}</span>`).join(' <span style="color:var(--text-muted);">•</span> ');
+		const manageHtml = canEdit ? `<details style="margin-left:auto;text-align:right;"><summary class="btn btn-login" style="padding:4px 10px;font-size:11px;list-style:none;">⚙️ Роли</summary><div style="display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;margin-top:8px;max-width:340px;">${ROLES.filter((role, idx) => role.key !== 'player' && (myIdx === 0 || idx >= myIdx)).map(role => {
+			const has = !!u[role.key];
+			return `<button type="button" class="btn btn-login" style="padding:3px 8px;font-size:11px;${has ? 'border-color:var(--neon-crimson);background:rgba(255,0,85,0.25);color:#fff;' : 'opacity:0.55;'}" onclick="toggleUserRole('${safeKey(u.username)}','${role.key}')">${has ? '✓ ' : '+ '}${role.label}</button>`;
+		}).join('')}</div></details>` : '';
+
+		return `<div class="user-card-row" style="align-items:flex-start;">
+			<div class="avatar neon-pink clickable-user" onclick="openProfile('${u.username}')">${u.username.charAt(0).toUpperCase()}</div>
+			<div><div class="staff-name r-${topRole.key} clickable-user" onclick="openProfile('${u.username}')">${u.username}</div><div class="staff-role">${labelsHtml}</div></div>
+			${manageHtml}
+		</div>`;
 	}).join('') : `<div style="color:var(--muted);font-size:13px;">Пока нет участников.</div>`;
 }
 
-async function setUserRole(userKey, newRoleKey) {
+async function toggleUserRole(userKey, roleKey) {
 	if (!db.users[userKey] || !isProjectTeamOrAbove()) return;
-	ROLES.forEach(r => db.users[userKey][r.key] = (r.key === newRoleKey));
-	await api(`users/${userKey}`, 'PUT', db.users[userKey]); refreshUI(); showToast('Звание обновлено!');
+	db.users[userKey][roleKey] = !db.users[userKey][roleKey];
+	const hasStaff = ROLES.some(r => r.key !== 'player' && db.users[userKey][r.key]);
+	db.users[userKey].player = !hasStaff;
+	await api(`users/${userKey}`, 'PUT', db.users[userKey]); refreshUI(); showToast('Роли обновлены!');
 }
 
 function renderStaff() {
@@ -435,8 +459,9 @@ function renderStaff() {
 		.filter(u => { const idx = ROLES.findIndex(r => r.key === getUserRole(u).key); return idx !== -1 && idx < gaIndex; })
 		.sort((a, b) => ROLES.findIndex(r => r.key === getUserRole(a).key) - ROLES.findIndex(r => r.key === getUserRole(b).key));
 	b.innerHTML = s.length ? s.map(u => {
-		const r = getUserRole(u);
-		return `<div class="staff-item"><div class="avatar neon-pink clickable-user" onclick="openProfile('${u.username}')">${u.username.charAt(0).toUpperCase()}</div><div><div class="staff-name r-${r.key} clickable-user" onclick="openProfile('${u.username}')">${u.username}</div><div class="staff-role r-${r.key}">${r.label}</div></div></div>`;
+		const roles = getUserRoles(u), topRole = roles;
+		const labelsHtml = roles.map(r => `<span class="r-${r.key}">${r.label}</span>`).join(' • ');
+		return `<div class="staff-item"><div class="avatar neon-pink clickable-user" onclick="openProfile('${u.username}')">${u.username.charAt(0).toUpperCase()}</div><div><div class="staff-name r-${topRole.key} clickable-user" onclick="openProfile('${u.username}')">${u.username}</div><div class="staff-role">${labelsHtml}</div></div></div>`;
 	}).join('') : `<div style="color:var(--muted);font-size:13px;">Список команды пуст</div>`;
 }
 
@@ -493,4 +518,3 @@ const showToast = msg => { const t = document.getElementById('toast'); t.innerTe
 updateAuthUI();
 syncCloud();
 setInterval(syncCloud, 3000);
-
