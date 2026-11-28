@@ -584,3 +584,6 @@ a {
 .role-badge.r-media-partner { background: linear-gradient(90deg, #6a1b9a, #ab47bc); border-color: #ce93d8; box-shadow: 0 0 11px rgba(171, 71, 188, 0.5); }
 .role-badge.r-player { background: linear-gradient(90deg, #240e1a, #3d162a); border-color: #5c2240; color: var(--text-muted) !important; box-shadow: none; }
 .role-badge.r-player::after { display: none; }
+/* Роль: Создатель Форума */
+.r-forum-creator { color: #ffd700; font-weight: 800; text-shadow: 0 0 10px rgba(255, 215, 0, 0.75); }
+.role-badge.r-forum-creator { background: linear-gradient(90deg, #b8860b, #ff0055, #ffd700); border-color: #fff59d; box-shadow: 0 0 18px rgba(255, 215, 0, 0.75); }
